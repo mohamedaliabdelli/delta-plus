@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '../api'
 import { auth } from '../auth'
+import PageHeader from '../components/PageHeader.vue'
 
 const tickets = ref([])
 const alerts = ref({ stock_bas: [], peremption_proche: [] })
@@ -10,17 +11,45 @@ const error = ref('')
 
 const staff = computed(() => ['admin', 'technicien'].includes(auth.user?.role))
 
+const TONES = {
+  slate: { chip: 'bg-slate-100 text-slate-600', num: 'text-slate-800' },
+  red: { chip: 'bg-red-50 text-red-700', num: 'text-red-600' },
+  orange: { chip: 'bg-orange-50 text-orange-700', num: 'text-orange-600' },
+  blue: { chip: 'bg-blue-50 text-blue-700', num: 'text-blue-700' },
+  green: { chip: 'bg-emerald-50 text-emerald-700', num: 'text-emerald-600' },
+}
+
 const statuses = [
-  { key: 'ouvert', label: 'Ouverts', cls: 'text-red-600' },
-  { key: 'affecte', label: 'Affectés', cls: 'text-orange-600' },
-  { key: 'en_cours', label: 'En cours', cls: 'text-blue-700' },
-  { key: 'resolu', label: 'Résolus', cls: 'text-green-700' },
-  { key: 'clos', label: 'Clos', cls: 'text-slate-500' },
+  { key: 'ouvert', label: 'Ouverts', tone: 'red' },
+  { key: 'affecte', label: 'Affectés', tone: 'orange' },
+  { key: 'en_cours', label: 'En cours', tone: 'blue' },
+  { key: 'resolu', label: 'Résolus', tone: 'green' },
+  { key: 'clos', label: 'Clos', tone: 'slate' },
 ]
 
-function count(s) {
-  return tickets.value.filter((t) => t.status === s).length
-}
+const ticketCards = computed(() =>
+  statuses.map((s) => ({
+    label: s.label,
+    tone: s.tone,
+    value: tickets.value.filter((t) => t.status === s.key).length,
+  })),
+)
+
+const materialCards = computed(() => [
+  { label: 'Stock bas', tone: 'orange', value: alerts.value.stock_bas.length },
+  { label: 'Péremption proche', tone: 'red', value: alerts.value.peremption_proche.length },
+])
+
+const networkCards = computed(() =>
+  summary.value
+    ? [
+        { label: 'Équipements', tone: 'slate', value: summary.value.total },
+        { label: 'En ligne', tone: 'green', value: summary.value.en_ligne },
+        { label: 'Alerte', tone: 'orange', value: summary.value.alerte },
+        { label: 'Hors ligne', tone: 'red', value: summary.value.hors_ligne },
+      ]
+    : [],
+)
 
 onMounted(async () => {
   try {
@@ -41,60 +70,56 @@ onMounted(async () => {
 
 <template>
   <div v-if="auth.user">
-    <h1 class="mb-1 text-2xl font-bold">Tableau de bord</h1>
-    <p class="mb-6 text-sm text-slate-500">
-      Connecté : {{ auth.user.email }} ({{ auth.user.role }})
-    </p>
+    <PageHeader
+      eyebrow="Tableau de bord"
+      title="Vue d'ensemble"
+      :text="`Connecté : ${auth.user.email} (${auth.user.role})`"
+      :compact="false"
+    />
 
-    <p v-if="error" class="mb-4 rounded bg-red-100 p-3 text-red-700">{{ error }}</p>
+    <p v-if="error" class="alert-error">{{ error }}</p>
 
-    <h2 class="mb-2 font-semibold">
+    <h2 class="mb-3 text-lg font-semibold text-slate-800">
       {{ auth.user.role === 'client' ? 'Mes tickets' : 'Tickets SAV' }}
     </h2>
-    <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
+    <div class="mb-8 grid grid-cols-2 gap-4 md:grid-cols-5">
       <router-link
-        v-for="s in statuses"
-        :key="s.key"
+        v-for="c in ticketCards"
+        :key="c.label"
         to="/tickets"
-        class="rounded-lg bg-white p-4 shadow hover:bg-slate-50"
+        class="card p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg"
       >
-        <p class="text-sm text-slate-500">{{ s.label }}</p>
-        <p class="text-3xl font-bold" :class="s.cls">{{ count(s.key) }}</p>
+        <span class="chip" :class="TONES[c.tone].chip">{{ c.label }}</span>
+        <p class="mt-3 text-4xl font-bold" :class="TONES[c.tone].num">{{ c.value }}</p>
       </router-link>
     </div>
 
-    <div v-if="staff">
-      <h2 class="mb-2 font-semibold">Matériel</h2>
-      <div class="mb-6 grid gap-4 md:grid-cols-2">
-        <router-link to="/equipments" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-orange-600">Stock bas</p>
-          <p class="text-3xl font-bold text-orange-600">{{ alerts.stock_bas.length }}</p>
-        </router-link>
-        <router-link to="/equipments" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-red-600">Péremption proche</p>
-          <p class="text-3xl font-bold text-red-600">{{ alerts.peremption_proche.length }}</p>
+    <template v-if="staff">
+      <h2 class="mb-3 text-lg font-semibold text-slate-800">Matériel</h2>
+      <div class="mb-8 grid gap-4 md:grid-cols-2">
+        <router-link
+          v-for="c in materialCards"
+          :key="c.label"
+          to="/equipments"
+          class="card p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+        >
+          <span class="chip" :class="TONES[c.tone].chip">{{ c.label }}</span>
+          <p class="mt-3 text-4xl font-bold" :class="TONES[c.tone].num">{{ c.value }}</p>
         </router-link>
       </div>
 
-      <h2 class="mb-2 font-semibold">Réseau</h2>
+      <h2 class="mb-3 text-lg font-semibold text-slate-800">Réseau</h2>
       <div v-if="summary" class="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <router-link to="/monitoring" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-slate-500">Équipements</p>
-          <p class="text-3xl font-bold">{{ summary.total }}</p>
-        </router-link>
-        <router-link to="/monitoring" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-green-700">En ligne</p>
-          <p class="text-3xl font-bold text-green-700">{{ summary.en_ligne }}</p>
-        </router-link>
-        <router-link to="/monitoring" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-orange-600">Alerte</p>
-          <p class="text-3xl font-bold text-orange-600">{{ summary.alerte }}</p>
-        </router-link>
-        <router-link to="/monitoring" class="rounded-lg bg-white p-4 shadow hover:bg-slate-50">
-          <p class="text-sm text-red-600">Hors ligne</p>
-          <p class="text-3xl font-bold text-red-600">{{ summary.hors_ligne }}</p>
+        <router-link
+          v-for="c in networkCards"
+          :key="c.label"
+          to="/monitoring"
+          class="card p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+        >
+          <span class="chip" :class="TONES[c.tone].chip">{{ c.label }}</span>
+          <p class="mt-3 text-4xl font-bold" :class="TONES[c.tone].num">{{ c.value }}</p>
         </router-link>
       </div>
-    </div>
+    </template>
   </div>
 </template>

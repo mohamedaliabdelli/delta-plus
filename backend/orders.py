@@ -112,16 +112,26 @@ def can_view(user, o: Order) -> bool:
     return r == "admin" or (r == "client" and o.customer_id == user.id)
 
 
-# ---------- catalogue de la boutique (client uniquement) ----------
-@router.get("/shop/products")
-async def products(user=Depends(get_current_user)):
-    need_roles(user, "client")
+# ---------- catalogue de la boutique ----------
+async def _catalog():
     items = await Equipment.find({"prix_tnd": {"$gt": 0}}).sort("reference").to_list()
     return [{
         "id": str(e.id), "name": e.name, "reference": e.reference,
         "categorie": e.categorie, "conditionnement": e.conditionnement,
         "prix_tnd": e.prix_tnd, "stock": e.quantity,
     } for e in items]
+
+
+@router.get("/shop/products")
+async def products(user=Depends(get_current_user)):
+    need_roles(user, "client")
+    return await _catalog()
+
+
+# Catalogue public : visible sans connexion (vitrine)
+@router.get("/catalog")
+async def public_catalog():
+    return await _catalog()
 
 
 # ---------- commandes ----------

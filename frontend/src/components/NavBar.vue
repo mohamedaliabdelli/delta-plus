@@ -14,29 +14,37 @@ function out() {
 const isStaff = () => ['admin', 'technicien'].includes(auth.user.role)
 const isClient = () => auth.user.role === 'client'
 const seesOrders = () => ['client', 'admin'].includes(auth.user.role)
+
+const link = 'flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-sm text-blue-100 hover:bg-white/10 hover:text-white'
+const active = 'bg-white/15 text-white'
 </script>
 
 <template>
-  <header class="bg-blue-900 text-white">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 p-4">
-      <nav class="flex flex-wrap items-center gap-5">
-        <span class="text-lg font-semibold">Delta Plus Médical</span>
-        <router-link to="/" class="text-sm hover:underline">Accueil</router-link>
-        <router-link v-if="isStaff()" to="/equipments" class="text-sm hover:underline">Matériel</router-link>
-        <router-link to="/tickets" class="text-sm hover:underline">Tickets SAV</router-link>
-        <router-link v-if="isStaff()" to="/monitoring" class="text-sm hover:underline">Monitoring</router-link>
-        <router-link v-if="isClient()" to="/shop" class="text-sm hover:underline">Boutique</router-link>
-        <router-link v-if="seesOrders()" to="/orders" class="text-sm hover:underline">
+  <header class="sticky top-0 z-30 w-full border-b border-blue-950 bg-[#0b2a5b] text-white">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+      <router-link to="/" class="mr-2 text-base font-semibold tracking-tight">
+        Delta Plus <span class="font-normal text-blue-200">Médical</span>
+      </router-link>
+
+      <nav class="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1">
+        <router-link v-if="isClient()" to="/shop" :class="link" :active-class="active">Boutique</router-link>
+        <router-link v-if="seesOrders()" to="/orders" :class="link" :active-class="active">
           {{ auth.user.role === 'admin' ? 'Commandes' : 'Mes commandes' }}
         </router-link>
-        <router-link v-if="isClient()" to="/cart" class="text-sm hover:underline">
-          Panier ({{ cartCount }})
-        </router-link>
+        <router-link v-if="!isClient()" to="/" :class="link" active-class="" :exact-active-class="active">Accueil</router-link>
+        <router-link v-if="isStaff()" to="/equipments" :class="link" :active-class="active">Matériel</router-link>
+        <router-link to="/tickets" :class="link" :active-class="active">Tickets SAV</router-link>
+        <router-link v-if="isStaff()" to="/monitoring" :class="link" :active-class="active">Monitoring</router-link>
       </nav>
-      <div class="flex items-center gap-4 text-sm">
-        <span>{{ auth.user.email }}</span>
-        <span class="rounded bg-blue-700 px-2 py-0.5 uppercase">{{ auth.user.role }}</span>
-        <button class="rounded bg-white px-3 py-1 text-blue-900 hover:bg-blue-100" @click="out">
+
+      <div class="ml-auto flex items-center gap-3 text-sm">
+        <router-link v-if="isClient()" to="/cart" :class="link" :active-class="active">
+          Panier
+          <span class="min-w-5 rounded bg-white px-1.5 text-center text-xs font-bold text-blue-900">{{ cartCount }}</span>
+        </router-link>
+        <span class="hidden text-blue-100 lg:inline">{{ auth.user.email }}</span>
+        <span class="rounded border border-white/30 px-1.5 py-0.5 text-xs uppercase">{{ auth.user.role }}</span>
+        <button class="rounded bg-white px-3 py-1 text-sm font-semibold text-blue-900 hover:bg-slate-100" @click="out">
           Déconnexion
         </button>
       </div>

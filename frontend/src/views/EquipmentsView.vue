@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import api from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const PAGE_SIZE = 25
 const items = ref([])
@@ -115,37 +116,42 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between">
-      <h1 class="text-2xl font-bold">
-        Matériel médical
-        <span class="text-base font-normal text-slate-500">({{ items.length }} articles)</span>
-      </h1>
-      <button class="rounded bg-blue-900 px-4 py-2 text-sm text-white hover:bg-blue-800"
-              @click="showForm = !showForm">
-        {{ showForm ? 'Fermer' : 'Ajouter un équipement' }}
-      </button>
-    </div>
+    <PageHeader
+      eyebrow="Stock"
+      title="Matériel médical"
+      :text="`${items.length} articles référencés, avec alertes de stock et de péremption.`"
+    >
+      <template #actions>
+        <button class="btn-light" @click="showForm = !showForm">
+          {{ showForm ? 'Fermer le formulaire' : '+ Ajouter un équipement' }}
+        </button>
+      </template>
+    </PageHeader>
 
-    <p v-if="error" class="mb-4 rounded bg-red-100 p-3 text-red-700">{{ error }}</p>
+    <p v-if="error" class="alert-error">{{ error }}</p>
 
     <!-- Alertes -->
     <div class="mb-6 grid gap-4 md:grid-cols-2">
-      <div class="rounded-lg bg-white p-4 shadow">
-        <div class="flex items-center justify-between">
-          <h2 class="font-semibold text-orange-600">Stock bas ({{ alerts.stock_bas.length }})</h2>
-          <button class="text-sm text-blue-800 hover:underline"
-                  @click="lowOnly = !lowOnly">
+      <div class="card p-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="chip bg-orange-50 text-orange-700">Stock bas</span>
+            <p class="mt-3 text-4xl font-bold text-orange-600">{{ alerts.stock_bas.length }}</p>
+          </div>
+          <button class="btn-ghost btn-sm" @click="lowOnly = !lowOnly">
             {{ lowOnly ? 'Tout afficher' : 'Voir dans le tableau' }}
           </button>
         </div>
-        <p class="text-sm text-slate-500">Articles dont la quantité est inférieure ou égale au stock minimum.</p>
+        <p class="mt-2 text-sm text-slate-500">
+          Quantité inférieure ou égale au stock minimum.
+        </p>
       </div>
-      <div class="rounded-lg bg-white p-4 shadow">
-        <h2 class="mb-1 font-semibold text-red-600">
-          Péremption proche ({{ alerts.peremption_proche.length }})
-        </h2>
-        <p v-if="!alerts.peremption_proche.length" class="text-sm text-slate-500">Aucune alerte</p>
-        <ul class="max-h-20 overflow-y-auto text-sm">
+
+      <div class="card p-5">
+        <span class="chip bg-red-50 text-red-700">Péremption proche</span>
+        <p class="mt-3 text-4xl font-bold text-red-600">{{ alerts.peremption_proche.length }}</p>
+        <p v-if="!alerts.peremption_proche.length" class="mt-2 text-sm text-slate-500">Aucune alerte</p>
+        <ul class="mt-2 max-h-16 overflow-y-auto text-sm text-slate-600">
           <li v-for="e in alerts.peremption_proche" :key="e._id">
             {{ e.name }} : expire le {{ fmtDate(e.expiry_date) }}
           </li>
@@ -154,45 +160,54 @@ onMounted(load)
     </div>
 
     <!-- Formulaire d'ajout -->
-    <form v-if="showForm" class="mb-6 rounded-lg bg-white p-4 shadow" @submit.prevent="add">
-      <h2 class="mb-3 font-semibold">Ajouter un équipement</h2>
-      <div class="grid gap-3 md:grid-cols-4">
-        <label class="text-sm text-slate-600 md:col-span-2">Nom
-          <input v-model="form.name" required class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Référence
-          <input v-model="form.reference" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">N° de série
-          <input v-model="form.serial_number" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Catégorie
-          <input v-model="form.categorie" list="cats" class="mt-1 w-full rounded border p-2" />
+    <form v-if="showForm" class="card mb-6 p-6" @submit.prevent="add">
+      <h2 class="mb-4 text-lg font-semibold text-slate-800">Ajouter un équipement</h2>
+      <div class="grid gap-4 md:grid-cols-4">
+        <div class="md:col-span-2">
+          <label class="label">Nom</label>
+          <input v-model="form.name" required class="input" />
+        </div>
+        <div>
+          <label class="label">Référence</label>
+          <input v-model="form.reference" class="input" />
+        </div>
+        <div>
+          <label class="label">N° de série</label>
+          <input v-model="form.serial_number" class="input" />
+        </div>
+        <div>
+          <label class="label">Catégorie</label>
+          <input v-model="form.categorie" list="cats" class="input" />
           <datalist id="cats">
             <option v-for="c in categories" :key="c" :value="c" />
           </datalist>
-        </label>
-        <label class="text-sm text-slate-600">Conditionnement
-          <input v-model="form.conditionnement" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Prix (TND)
-          <input v-model="form.prix_tnd" type="number" min="0" step="0.001" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Lot
-          <input v-model="form.lot" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Quantité
-          <input v-model="form.quantity" type="number" min="0" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Stock minimum
-          <input v-model="form.min_stock" type="number" min="0" class="mt-1 w-full rounded border p-2" />
-        </label>
-        <label class="text-sm text-slate-600">Date de péremption
-          <input v-model="form.expiry_date" type="date" class="mt-1 w-full rounded border p-2" />
-        </label>
+        </div>
+        <div>
+          <label class="label">Conditionnement</label>
+          <input v-model="form.conditionnement" class="input" />
+        </div>
+        <div>
+          <label class="label">Prix (TND)</label>
+          <input v-model="form.prix_tnd" type="number" min="0" step="0.001" class="input" />
+        </div>
+        <div>
+          <label class="label">Lot</label>
+          <input v-model="form.lot" class="input" />
+        </div>
+        <div>
+          <label class="label">Quantité</label>
+          <input v-model="form.quantity" type="number" min="0" class="input" />
+        </div>
+        <div>
+          <label class="label">Stock minimum</label>
+          <input v-model="form.min_stock" type="number" min="0" class="input" />
+        </div>
+        <div>
+          <label class="label">Péremption</label>
+          <input v-model="form.expiry_date" type="date" class="input" />
+        </div>
         <div class="flex items-end">
-          <button :disabled="saving"
-                  class="w-full rounded bg-blue-900 p-2 text-white hover:bg-blue-800 disabled:opacity-50">
+          <button :disabled="saving" class="btn-primary w-full">
             {{ saving ? 'Ajout...' : 'Enregistrer' }}
           </button>
         </div>
@@ -200,23 +215,23 @@ onMounted(load)
     </form>
 
     <!-- Filtres -->
-    <div class="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 shadow">
-      <input v-model="search" placeholder="Rechercher (nom, référence)..."
-             class="min-w-64 flex-1 rounded border p-2 text-sm" />
-      <select v-model="category" class="rounded border p-2 text-sm">
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <input v-model="search" placeholder="Rechercher (nom, référence)..." class="input max-w-sm" />
+      <select v-model="category" class="input !w-auto">
         <option value="">Toutes les catégories</option>
         <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
       </select>
-      <label class="flex items-center gap-2 text-sm">
-        <input v-model="lowOnly" type="checkbox" /> Stock bas uniquement
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+        <input v-model="lowOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+        Stock bas uniquement
       </label>
-      <button class="text-sm text-blue-800 hover:underline" @click="resetFilters">Réinitialiser</button>
+      <button class="btn-ghost btn-sm" @click="resetFilters">Réinitialiser</button>
     </div>
 
     <!-- Tableau -->
-    <div class="overflow-x-auto rounded-lg bg-white shadow">
+    <div class="card overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-slate-600">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
           <tr>
             <th class="p-3">Référence</th>
             <th class="p-3">Désignation</th>
@@ -230,40 +245,43 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in pageItems" :key="e._id" class="border-t"
-              :class="isLow(e) ? 'bg-red-50' : ''">
-            <td class="whitespace-nowrap p-3 font-mono text-xs">{{ e.reference || '-' }}</td>
-            <td class="p-3">{{ e.name }}</td>
-            <td class="p-3">{{ e.categorie || '-' }}</td>
-            <td class="p-3">{{ e.conditionnement || '-' }}</td>
-            <td class="p-3 text-right font-semibold" :class="isLow(e) ? 'text-red-600' : ''">
+          <tr
+            v-for="e in pageItems"
+            :key="e._id"
+            class="border-t border-slate-100 transition hover:bg-slate-50"
+            :class="isLow(e) ? 'bg-red-50/60' : ''"
+          >
+            <td class="whitespace-nowrap p-3 font-mono text-xs text-slate-500">{{ e.reference || '-' }}</td>
+            <td class="p-3 font-medium text-slate-800">{{ e.name }}</td>
+            <td class="p-3">
+              <span v-if="e.categorie" class="chip bg-blue-50 text-blue-700">{{ e.categorie }}</span>
+              <span v-else>-</span>
+            </td>
+            <td class="p-3 text-slate-500">{{ e.conditionnement || '-' }}</td>
+            <td class="p-3 text-right font-semibold" :class="isLow(e) ? 'text-red-600' : 'text-slate-800'">
               {{ e.quantity }}
             </td>
-            <td class="p-3 text-right">{{ e.min_stock }}</td>
+            <td class="p-3 text-right text-slate-500">{{ e.min_stock }}</td>
             <td class="whitespace-nowrap p-3 text-right">{{ fmtPrice(e.prix_tnd) }}</td>
             <td class="p-3">{{ fmtDate(e.expiry_date) }}</td>
-            <td class="p-3">{{ e.statut }}</td>
+            <td class="p-3">
+              <span class="chip bg-emerald-50 text-emerald-700">{{ e.statut }}</span>
+            </td>
           </tr>
           <tr v-if="!pageItems.length">
-            <td colspan="9" class="p-4 text-center text-slate-500">Aucun équipement trouvé</td>
+            <td colspan="9" class="p-8 text-center text-slate-500">Aucun équipement trouvé</td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <!-- Pagination -->
-    <div class="mt-3 flex items-center justify-between text-sm">
+    <div class="mt-4 flex items-center justify-between text-sm">
       <span class="text-slate-500">{{ from }}–{{ to }} sur {{ filtered.length }}</span>
       <div class="flex items-center gap-2">
-        <button :disabled="page <= 1" class="rounded border bg-white px-3 py-1 disabled:opacity-40"
-                @click="page--">
-          Précédent
-        </button>
-        <span>Page {{ page }} / {{ pageCount }}</span>
-        <button :disabled="page >= pageCount" class="rounded border bg-white px-3 py-1 disabled:opacity-40"
-                @click="page++">
-          Suivant
-        </button>
+        <button :disabled="page <= 1" class="btn-ghost btn-sm" @click="page--">Précédent</button>
+        <span class="px-2 text-slate-600">Page {{ page }} / {{ pageCount }}</span>
+        <button :disabled="page >= pageCount" class="btn-ghost btn-sm" @click="page++">Suivant</button>
       </div>
     </div>
   </div>

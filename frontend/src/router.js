@@ -3,9 +3,12 @@ import { auth } from './auth'
 
 const buyers = ['client']
 const staff = ['admin', 'technicien']
+const guestPages = ['/login', '/signup', '/catalogue']
 
 const routes = [
+  { path: '/catalogue', component: () => import('./views/ShopView.vue'), meta: { public: true } },
   { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
+  { path: '/signup', component: () => import('./views/SignupView.vue'), meta: { public: true } },
   { path: '/', component: () => import('./views/HomeView.vue') },
   { path: '/equipments', component: () => import('./views/EquipmentsView.vue'), meta: { roles: staff } },
   { path: '/tickets', component: () => import('./views/TicketsView.vue') },
@@ -18,10 +21,14 @@ const routes = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
+const home = (role) => (role === 'client' ? '/shop' : '/')
+
 router.beforeEach((to) => {
-  if (!to.meta.public && !auth.user) return '/login'
-  if (to.path === '/login' && auth.user) return '/'
-  if (to.meta.roles && !to.meta.roles.includes(auth.user.role)) return '/'
+  if (!to.meta.public && !auth.user) return '/catalogue'
+  if (!auth.user) return
+  if (guestPages.includes(to.path)) return home(auth.user.role)
+  if (to.path === '/' && auth.user.role === 'client') return '/shop'
+  if (to.meta.roles && !to.meta.roles.includes(auth.user.role)) return home(auth.user.role)
 })
 
 export default router

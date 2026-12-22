@@ -76,3 +76,36 @@ async def login(
     if not user or not verify_password(form.password, user.hashed_password):
         raise HTTPException(401, "Identifiants incorrects")
     return {"access_token": create_token(user.email, user.role), "token_type": "bearer"}
+
+
+import re
+
+
+class SignupIn(BaseModel):
+    email: str
+    password: str
+
+
+@router.post("/signup", status_code=201)
+async def signup(
+    data: SignupIn,
+    session: AsyncSession = Depends(get_session),
+):
+    email = data.email.strip().lower()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise HTTPException(400, "Adresse e-mail invalide")
+    if len(data.password) < 8:
+        raise HTTPException(400, "Mot de passe trop court (8 caractères minimum)")
+    if len(data.password) > 72:
+        raise HTTPException(400, "Mot de passe trop long (72 caractères maximum)")
+    exists = await session.scalar(select(User).where(User.email == email))
+    if exists:
+        raise HTTPException(400, "Email déjà utilisé")
+    user = User(
+        email=email,
+        hashed_password=hash_password(data.password),
+        role="client",
+    )
+    session.add(user)
+    await session.commit()
+    return {"id": user.id, "email": user.email, "role": user.role}
