@@ -1,32 +1,37 @@
-# Delta Plus Médical : plateforme SAV et monitoring
+# Delta Plus Médical : plateforme SAV, monitoring et boutique
 
 Projet de fin d'année réalisé chez **Delta Plus Médical Scientifique** (Tunis).
 Plateforme en micro-services pour :
 
 - la **gestion du matériel médical** (stock, alertes de stock bas et de péremption) ;
 - le **workflow SAV** (tickets de panne, affectation, interventions, clôture) ;
-- le **monitoring réseau** des équipements des établissements (métriques simulées, alertes, tickets automatiques).
+- le **monitoring réseau** des équipements des établissements (métriques simulées, alertes, tickets automatiques) ;
+- une **boutique en ligne** (catalogue public, panier, paiement par carte simulé, suivi des commandes).
 
 ## Architecture
 
 | Service | Technologie | Port |
 |---|---|---|
-| Frontend | Vue 3, Vite, Tailwind CSS, Chart.js, servi par Nginx | 8080 |
-| API | FastAPI (Python 3.13), JWT, rôles | 8000 |
+| Frontend | Vue 3, Vite, Tailwind CSS v4, Chart.js, servi par Nginx | 1807 (Docker), 5173 (mode dev) |
+| API | FastAPI (Python 3.13), JWT HS256, bcrypt, rôles | 8000 |
 | Base relationnelle | PostgreSQL 16 (utilisateurs et rôles) | 5432 |
-| Base documentaire | MongoDB 7 avec Beanie (matériel, tickets, monitoring) | 27017 |
+| Base documentaire | MongoDB 7 avec Beanie (matériel, tickets, monitoring, commandes) | 27017 |
 
-Le frontend appelle l'API en REST. L'API stocke les utilisateurs dans PostgreSQL et les données métier dans MongoDB. Un simulateur de métriques tourne dans l'API et crée automatiquement un ticket SAV lorsqu'un équipement réseau tombe en panne.
+Le frontend appelle l'API en REST. L'API stocke les utilisateurs dans PostgreSQL et les données métier dans MongoDB. Un simulateur de métriques (cycle de 30 s) tourne dans l'API et crée automatiquement un ticket SAV, sans doublon, lorsqu'un équipement réseau tombe en panne.
 
 ## Rôles et permissions
 
 | Rôle | Droits |
 |---|---|
-| **client** | crée un ticket de panne et suit ses propres tickets |
+| **client** | crée des tickets et suit les siens, achète en ligne, suit et annule ses commandes |
 | **technicien** | traite les tickets qui lui sont affectés (démarrer, intervenir, résoudre, clôturer), consulte le matériel et le monitoring |
-| **admin** | supervise tout : crée les comptes et les établissements, affecte les tickets, ajoute du matériel, simule des pannes |
+| **admin** | supervise tout : crée les comptes et les établissements, affecte les tickets, ajoute du matériel, traite les commandes (expédier, livrer), simule des pannes. N'achète pas. |
+
+Les clients peuvent s'inscrire eux-mêmes (`/signup`, page « Inscription ») : le compte créé est toujours de rôle client. Les autres rôles sont créés par l'admin (`/register`).
 
 Cycle de vie d'un ticket : `ouvert → affecte → en_cours → resolu → clos`.
+
+Cycle de vie d'une commande : `payee → expediee → livree`, ou `annulee` (possible uniquement si la commande est « payée » : remboursement simulé et stock restitué).
 
 ## Lancement avec Docker
 
@@ -54,7 +59,7 @@ Prérequis : Docker Desktop.
    ```
 
 3. Ouvrir :
-   - application : <http://localhost:8080>
+   - application : <http://localhost:1807>
    - documentation de l'API (Swagger) : <http://localhost:8000/docs>
    - santé de l'API : <http://localhost:8000/health>
 
@@ -62,13 +67,27 @@ Arrêt : `docker compose stop` (les données restent dans les volumes). Réiniti
 
 ## Comptes de démonstration
 
-Comptes à créer avec `POST /register` (réservé à l'admin) ou à renseigner dans la base. À remplacer avant tout usage réel.
+Comptes de test, à remplacer avant tout usage réel :
 
-| Rôle | Email |
+| Rôle | Email | Mot de passe |
+|---|---|---|
+| admin | admin@delta.tn | Admin123 |
+| technicien | tech@delta.tn | Tech123 |
+| client | client@delta.tn | Client123 |
+
+Un nouveau client peut aussi créer son compte depuis la page d'inscription (mot de passe de 8 à 72 caractères).
+
+## Boutique et paiement simulé
+
+Le catalogue est visible sans connexion. L'achat est réservé aux clients connectés. **Le paiement est simulé : aucun paiement réel n'est effectué.**
+
+| Carte de test | Résultat |
 |---|---|
-| admin | admin@delta.tn |
-| technicien | tech@delta.tn |
-| client | client@delta.tn |
+| `4242 4242 4242 4242` | acceptée, commande créée |
+| `4000 0000 0000 0002` | refusée par la banque (402) |
+| `4000 0000 0000 9995` | fonds insuffisants |
+
+Date au format MM/AA dans le futur, CVC de 3 chiffres. Si le stock est insuffisant, l'API répond 409 et aucune commande n'est créée.
 
 ## Import du catalogue de 250 articles
 
@@ -116,17 +135,28 @@ Application sur <http://localhost:5173>.
 ```
 delta-plus/
 ├── backend/
-│   ├── main.py              # application FastAPI, matériel
-│   ├── auth.py              # connexion, JWT, rôles
+│   ├── main.py              # application FastAPI, matériel, CORS
+│   ├── config.py            # configuration (.env)
+│   ├── database.py          # connexions PostgreSQL et MongoDB
+│   ├── security.py          # JWT, hachage bcrypt
+│   ├── auth.py              # connexion, inscription, rôles
 │   ├── tickets.py           # workflow SAV
 │   ├── monitoring.py        # monitoring et simulateur
+│   ├── orders.py            # catalogue, boutique, commandes, paiement simulé
 │   ├── models_sql.py        # utilisateurs (PostgreSQL)
 │   ├── models_mongo.py      # matériel (MongoDB)
 │   ├── models_tickets.py    # tickets et établissements
 │   ├── models_monitoring.py # équipements réseau et métriques
+│   ├── models_orders.py     # commandes
+│   ├── import_catalogue.py  # import du catalogue PDF
 │   └── Dockerfile
 ├── frontend/
-│   ├── src/                 # vues Vue 3, routeur, authentification
+│   ├── src/
+│   │   ├── views/           # Login, Signup, Home, Equipments, Tickets,
+│   │   │                    # Monitoring, Shop, Cart, Orders
+│   │   ├── components/      # NavBar, PageHeader
+│   │   ├── auth.js, api.js, cart.js, router.js
+│   │   └── App.vue, style.css
 │   ├── nginx.conf
 │   └── Dockerfile
 ├── docker-compose.yml
@@ -138,6 +168,7 @@ delta-plus/
 | Méthode | Route | Rôles |
 |---|---|---|
 | POST | `/login` | tous |
+| POST | `/signup` | public (crée un client) |
 | POST | `/register` | admin |
 | GET, POST | `/equipments` | lecture : tous ; ajout : admin, technicien |
 | GET | `/equipments/alerts` | tous |
@@ -149,11 +180,18 @@ delta-plus/
 | GET, POST | `/devices`, `/devices/{id}/metrics` | admin, technicien |
 | GET | `/monitoring/summary`, `/monitoring/alerts` | admin, technicien |
 | POST | `/devices/{id}/simulate-failure` | admin |
+| GET | `/catalog` | public |
+| GET | `/shop/products` | client |
+| `/orders` (création, liste, expédition, livraison, annulation) | voir Swagger | client, admin |
+
+La liste complète et à jour des routes est dans Swagger : <http://localhost:8000/docs>.
 
 ## Scénario de démonstration
 
-1. **Client** : crée un ticket de panne sur un équipement.
-2. **Admin** : affecte le ticket au technicien.
-3. **Technicien** : démarre le ticket, ajoute une intervention, le marque résolu, puis le clôture.
-4. **Admin** : consulte l'historique par établissement.
-5. **Admin**, page Monitoring : simule une panne ; un ticket est créé automatiquement.
+1. **Visiteur** : consulte le catalogue public, puis crée un compte client.
+2. **Client** : crée un ticket de panne sur un équipement.
+3. **Admin** : affecte le ticket au technicien.
+4. **Technicien** : démarre le ticket, ajoute une intervention, le marque résolu, puis le clôture.
+5. **Client** : achète un article avec la carte `4242 4242 4242 4242`, puis suit sa commande.
+6. **Admin** : expédie puis livre la commande, consulte l'historique par établissement.
+7. **Admin**, page Monitoring : simule une panne ; un ticket est créé automatiquement.
